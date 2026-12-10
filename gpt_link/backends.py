@@ -282,7 +282,10 @@ class CodexCLIBackend(GPTBackend):
                                       text=True, encoding="utf-8", errors="replace",
                                       timeout=self.timeout_sec, cwd=self.workdir, env=env)
             except subprocess.TimeoutExpired as e:
-                raise GPTError(f"Codex 응답 시간 초과 ({self.timeout_sec}초). gpt.codex.timeout_sec 를 늘리세요.") from e
+                raise GPTError(
+                    f"Codex 응답 시간 초과 ({self.timeout_sec}초). 인터넷 연결과 로그인 상태(codex login status)를 "
+                    "먼저 확인하고, 답변이 긴 작업이라면 gpt.codex.timeout_sec 를 늘리세요."
+                ) from e
             result = parse_codex_events(proc.stdout)
             if out_file.exists() and out_file.read_text(encoding="utf-8").strip():
                 result["text"] = out_file.read_text(encoding="utf-8").strip()
