@@ -246,3 +246,43 @@ def test_codex_auth_error_hint(fake_codex):
 def test_codex_missing_binary():
     with pytest.raises(GPTError, match="npm install -g @openai/codex"):
         CodexCLIBackend(command="definitely-not-codex-xyz")
+
+
+# --- collab ----------------------------------------------------------------
+from gpt_link.collab import count_high, first_round_prompt, next_round_prompt, parse_verdict
+
+
+def test_parse_verdict_and_counts():
+    text = "## 지적 사항\n1. [중요도: 높음] a\n2. [중요도: 낮음] b\n\nVERDICT: REVISE"
+    assert parse_verdict(text) == "REVISE" and count_high(text) == 1
+    assert parse_verdict("... **VERDICT: approve**") == "APPROVE"
+    assert parse_verdict("판정 없음") is None
+
+
+def test_round_prompts():
+    p1 = first_round_prompt("초안본문", "30대 인스타")
+    assert "30대 인스타" in p1 and "초안본문" in p1 and "VERDICT" in p1
+    p2 = next_round_prompt("수정본문", "1. 반박 — 이유")
+    assert "1. 반박 — 이유" in p2 and "수정본문" in p2 and "다시 지적하지 마" in p2
+
+
+def test_review_command_rounds(fake_codex, tmp_path, monkeypatch, capsys):
+    import gpt_link.__main__ as cli
+    backend, calls, _ = fake_codex
+    monkeypatch.setattr(cli, "make_backend", lambda cfg, kind=None: backend)
+    cfg_file = tmp_path / "cfg.yaml"
+    cfg_file.write_text(f"output_dir: {tmp_path / 'out'}\n", encoding="utf-8")
+    draft = tmp_path / "draft.md"
+    draft.write_text("초안 v1", encoding="utf-8")
+    assert cli.main(["--config", str(cfg_file), "review", str(draft), "--session", "t", "--goal", "목표"]) == 0
+    draft.write_text("초안 v2", encoding="utf-8")
+    notes = tmp_path / "notes.md"
+    notes.write_text("1. 수용", encoding="utf-8")
+    assert cli.main(["--config", str(cfg_file), "review", str(draft), "--session", "t", "--notes", str(notes)]) == 0
+    c = calls()
+    assert "목표" in c[0]["prompt"] and "resume" in c[1]["args"] and "1. 수용" in c[1]["prompt"]
+    out = tmp_path / "out" / "collab" / "t"
+    assert (out / "round1_draft.md").read_text(encoding="utf-8") == "초안 v1"
+    assert (out / "round2_draft.md").read_text(encoding="utf-8") == "초안 v2"
+    assert (out / "round2_codex.md").exists() and (out / "round2_notes.md").exists()
+    assert "ROUND 2" in capsys.readouterr().out

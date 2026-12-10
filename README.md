@@ -170,6 +170,33 @@ with make_backend(cfg) as gpt:
     better = conv.ask(gpt, "방금 초안의 약점을 지적하고 고친 버전을 줘")
 ```
 
+## Claude ↔ Codex 상호 보완 (`codex-collab` 스킬)
+
+Claude Code 에서 이 저장소를 열면 `.claude/skills/codex-collab` 스킬이 자동으로 로드됩니다.
+Claude 가 마케팅 결과물을 쓰고 → Codex 가 비판적으로 검토하고 → Claude 가 지적을 **수용/반박**하며 고치고 → Codex 가 같은 대화에서 재검토하는 과정을 `VERDICT: APPROVE` 가 나오거나 3라운드가 될 때까지 반복합니다.
+
+```text
+/codex-collab 30대 직장인 대상 보온 텀블러 인스타그램 광고 문구 3개
+```
+
+또는 "코덱스랑 같이 검토해서 상세페이지 첫 화면 문구 만들어줘" 처럼 말해도 됩니다.
+라운드별 초안·검토·반영 내역은 `output/collab/<세션>/` 에 남습니다.
+
+스킬이 내부에서 쓰는 명령 (직접 써도 됨):
+
+```bash
+python -m gpt_link --backend codex review 초안.md --session 텀블러 --goal "30대 직장인, 인스타 광고 3개"
+python -m gpt_link --backend codex review 수정본.md --session 텀블러 --notes 반영내역.md
+```
+
+참고: OpenAI 공식 Claude Code 플러그인 [`openai/codex-plugin-cc`](https://github.com/openai/codex-plugin-cc)(`/codex:review`, `/codex:rescue` 등)는 **코드 리뷰·작업 위임** 용도입니다. 코드 변경을 Codex 에게 검토받고 싶을 때 함께 설치해 쓰면 됩니다.
+
+```text
+/plugin marketplace add openai/codex-plugin-cc
+/plugin install codex@openai-codex
+/codex:setup
+```
+
 ## 테스트
 
 ```bash
