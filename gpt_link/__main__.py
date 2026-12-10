@@ -6,7 +6,7 @@
   python -m gpt_link chat                         대화 모드 (맥락 유지, /exit 로 종료)
   python -m gpt_link chat --session 상품A         이전 대화 이어서 (output/gpt_sessions/상품A.jsonl)
 
-  공통 옵션: --backend api|web  --model gpt-5  --system "역할"
+  공통 옵션: --backend api|codex|web  --model gpt-5  --system "역할"
 """
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def cmd_chat(cfg, args) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="gpt_link", description="GPT 연결 (마케팅 보완 작업용)")
     ap.add_argument("--config", default=_default_config(), help="설정 파일 (기본: config.yaml)")
-    ap.add_argument("--backend", choices=["api", "web"], help="연결 방식 (기본: config 의 gpt.backend)")
+    ap.add_argument("--backend", choices=["api", "codex", "web"], help="연결 방식 (기본: config 의 gpt.backend)")
     ap.add_argument("--model", help="모델 이름 (api 방식)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -134,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config)
     if args.model:
         cfg["gpt"]["model"] = args.model
+        cfg["gpt"]["codex"]["model"] = args.model
     try:
         return {"ping": cmd_ping, "ask": cmd_ask, "chat": cmd_chat}[args.cmd](cfg, args)
     except GPTError as e:

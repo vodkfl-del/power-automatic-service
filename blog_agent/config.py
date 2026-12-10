@@ -61,7 +61,7 @@ DEFAULTS: dict[str, Any] = {
         "image_upload_timeout_sec": 60,
     },
     "gpt": {
-        "backend": "api",              # api: OpenAI API / web: 로그인된 ChatGPT 화면
+        "backend": "api",              # api: OpenAI API / codex: Codex CLI / web: 로그인된 ChatGPT 화면
         "model": "gpt-5",
         "base_url": "",
         "env_file": str(ROOT / ".env"),
@@ -72,6 +72,14 @@ DEFAULTS: dict[str, Any] = {
         "max_turns": 0,                # 0: 전체 대화 전송 / N: 최근 N 왕복만
         "system_prompt": "너는 온라인 마케팅 전문가다. 한국어로, 실행 가능한 형태로 간결하게 답한다.",
         "web_timeout_sec": 300,
+        "codex": {
+            "command": "codex",            # PATH 에 없으면 전체 경로
+            "model": "",                   # 비우면 Codex 기본 모델
+            "workdir": str(ROOT / "output" / "gpt_sessions" / "codex_work"),  # Codex 가 실행될 빈 폴더
+            "sandbox": "read-only",
+            "timeout_sec": 300,
+            "extra_args": [],
+        },
     },
 }
 
@@ -109,6 +117,7 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     cfg["browser"]["user_data_dir"] = _resolve(cfg["browser"]["user_data_dir"], base_dir)
     if cfg["gpt"].get("env_file"):
         cfg["gpt"]["env_file"] = _resolve(cfg["gpt"]["env_file"], base_dir)
+    cfg["gpt"]["codex"]["workdir"] = _resolve(cfg["gpt"]["codex"]["workdir"], base_dir)
 
     cfg["selectors"] = load_selectors(cfg["selectors_file"])
     return cfg

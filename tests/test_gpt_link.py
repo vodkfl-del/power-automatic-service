@@ -146,3 +146,103 @@ def test_real_openai_sdk_against_local_server(monkeypatch):
         assert body["messages"][0] == {"role": "system", "content": "역할"}
     finally:
         srv.shutdown()
+
+
+# --- Codex CLI -------------------------------------------------------------
+import os
+import stat
+import sys
+
+from gpt_link import CodexCLIBackend
+from gpt_link.backends import parse_codex_events
+
+FAKE_CODEX = r'''#!{python}
+import json, os, sys
+args = sys.argv[1:]
+prompt = sys.stdin.read()
+log = os.environ["FAKE_CODEX_LOG"]
+with open(log, "a", encoding="utf-8") as f:
+    f.write(json.dumps({{"args": args, "prompt": prompt}}, ensure_ascii=False) + "\n")
+out = args[args.index("-o") + 1]
+resume = "resume" in args
+if resume and os.environ.get("FAKE_CODEX_LOST"):
+    print(json.dumps({{"type": "turn.failed", "error": {{"message": "thread not found"}}}}))
+    sys.exit(1)
+if os.environ.get("FAKE_CODEX_AUTH"):
+    print(json.dumps({{"type": "turn.failed", "error": {{"message": "401 Unauthorized"}}}}))
+    sys.exit(1)
+tid = args[-2] if resume else "thread-new"  # resume ... <thread_id> -
+print(json.dumps({{"type": "thread.started", "thread_id": tid}}))
+print(json.dumps({{"type": "error", "message": "Reconnecting... 1/5"}}))
+print(json.dumps({{"type": "item.completed", "item": {{"type": "agent_message", "text": "답변:" + prompt.splitlines()[-1]}}}}))
+print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": 7, "output_tokens": 2}}}}))
+open(out, "w", encoding="utf-8").write("답변:" + prompt.splitlines()[-1])
+'''
+
+
+@pytest.fixture
+def fake_codex(tmp_path, monkeypatch):
+    if os.name == "nt":
+        pytest.skip("POSIX 전용 가짜 실행 파일")
+    exe = tmp_path / "codex"
+    exe.write_text(FAKE_CODEX.format(python=sys.executable), encoding="utf-8")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "calls.jsonl"
+    monkeypatch.setenv("FAKE_CODEX_LOG", str(log))
+
+    def calls():
+        return [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()]
+    backend = CodexCLIBackend(command=str(exe), model="m1", workdir=tmp_path / "work")
+    return backend, calls, monkeypatch
+
+
+def test_parse_codex_events():
+    out = "\n".join(json.dumps(e) for e in [
+        {"type": "thread.started", "thread_id": "abc"},
+        {"type": "error", "message": "Reconnecting... 1/5"},
+        {"type": "item.completed", "item": {"type": "reasoning", "text": "생각"}},
+        {"type": "item.completed", "item": {"type": "agent_message", "text": " 최종 답 "}},
+        {"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": 1}},
+    ]) + "\nnot json\n"
+    r = parse_codex_events(out)
+    assert r["thread_id"] == "abc" and r["text"] == "최종 답" and r["usage"]["output_tokens"] == 1
+    assert r["failed"] is None
+
+
+def test_codex_new_thread_then_resume(fake_codex, tmp_path):
+    backend, calls, _ = fake_codex
+    conv = Conversation(system="마케터", path=tmp_path / "s.jsonl")
+    assert conv.ask(backend, "문구 3개") == "답변:문구 3개"
+    assert conv.messages[-1].meta["codex_thread_id"] == "thread-new"
+    first = calls()[0]
+    assert first["args"][:2] == ["exec", "-C"] and "-m" in first["args"] and first["args"][-1] == "-"
+    assert "[역할과 규칙]\n마케터" in first["prompt"]
+
+    # 다른 실행(프로세스)에서 기록 파일로 이어도 같은 스레드를 resume
+    conv2 = Conversation.load(tmp_path / "s.jsonl")
+    conv2.ask(backend, "2번 짧게")
+    second = calls()[1]
+    assert second["args"][:2] == ["exec", "resume"] and "thread-new" in second["args"]
+    assert second["prompt"].strip() == "2번 짧게"
+
+
+def test_codex_lost_thread_falls_back_with_history(fake_codex):
+    backend, calls, mp = fake_codex
+    conv = Conversation(system="마케터")
+    conv.ask(backend, "첫 질문")
+    mp.setenv("FAKE_CODEX_LOST", "1")
+    assert conv.ask(backend, "둘째 질문") == "답변:둘째 질문"
+    last = calls()[-1]
+    assert "resume" not in last["args"] and "[이전 대화 기록]" in last["prompt"] and "답변:첫 질문" in last["prompt"]
+
+
+def test_codex_auth_error_hint(fake_codex):
+    backend, _, mp = fake_codex
+    mp.setenv("FAKE_CODEX_AUTH", "1")
+    with pytest.raises(GPTError, match="codex login"):
+        Conversation().ask(backend, "q")
+
+
+def test_codex_missing_binary():
+    with pytest.raises(GPTError, match="npm install -g @openai/codex"):
+        CodexCLIBackend(command="definitely-not-codex-xyz")

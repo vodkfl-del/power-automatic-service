@@ -136,7 +136,8 @@ selectors.yaml         사이트별 셀렉터 (UI 변경 시 여기만 수정)
 
 | 방식 | 설정 | 특징 |
 |---|---|---|
-| `api` (기본, 권장) | `.env` 에 `OPENAI_API_KEY=sk-...` | 안정적·빠름, 사용량만큼 과금 |
+| `api` (기본) | `.env` 에 `OPENAI_API_KEY=sk-...` | 안정적·빠름, 사용량만큼 과금 |
+| `codex` | `npm install -g @openai/codex` → `codex login` | Codex CLI 사용. ChatGPT 구독 로그인 가능(API 키 불필요), 화면 조작 없음 |
 | `web` | `python -m blog_agent chrome` 으로 ChatGPT 로그인 | API 키 불필요, 화면 변경 시 `selectors.yaml` 수정 |
 
 ```bash
@@ -145,8 +146,16 @@ python -m gpt_link ping                     # 연결 확인
 python -m gpt_link ask "30대 직장인 대상 텀블러 광고 문구 3개"
 python -m gpt_link ask -f 초안.txt "이 상세페이지 문구의 약점과 개선안"
 python -m gpt_link chat --session 텀블러     # 대화 모드, 같은 이름이면 이어서
+python -m gpt_link --backend codex ping     # Codex CLI 로 연결 확인
+python -m gpt_link --backend codex chat --session 텀블러
 python -m gpt_link --backend web chat       # ChatGPT 화면으로 대화
 ```
+
+Codex 방식 동작:
+- `codex exec --json` 으로 질문을 보내고, 답변의 **스레드 ID** 를 대화 기록에 저장합니다. 다음 질문은 `codex exec resume <스레드ID>` 로 같은 스레드에 이어 보냅니다 (프로그램을 껐다 켜도 `--session` 이름으로 이어짐).
+- 스레드를 이어갈 수 없으면 역할과 이전 대화 기록을 붙여 새 스레드로 자동 전환합니다.
+- **읽기 전용 샌드박스 + 빈 작업 폴더**(`output/gpt_sessions/codex_work`)에서 실행되어 프로젝트 파일을 건드리지 않습니다.
+- 항상 Codex 로 쓰려면 `config.yaml` 에 `gpt.backend: codex`. 모델 지정은 `gpt.codex.model` (비우면 Codex 기본값).
 
 코드에서 사용:
 

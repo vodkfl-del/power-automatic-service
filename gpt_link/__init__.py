@@ -4,7 +4,7 @@
 
   from gpt_link import Conversation, make_backend
   conv = Conversation(system="너는 온라인 마케팅 전문가다.")
-  gpt = make_backend(cfg)            # api(OpenAI API) 또는 web(ChatGPT 브라우저)
+  gpt = make_backend(cfg)            # api(OpenAI API) / codex(Codex CLI) / web(ChatGPT 브라우저)
   print(conv.ask(gpt, "20대 대상 텀블러 광고 문구 3개"))
   print(conv.ask(gpt, "2번을 더 짧게"))   # 앞 대화 맥락 유지
 """
@@ -13,11 +13,12 @@ from .backends import (
     GPTError,
     OpenAIAPIBackend,
     ChatGPTWebBackend,
+    CodexCLIBackend,
     make_backend,
 )
 from .conversation import Conversation, Message
 
 __all__ = [
     "Conversation", "Message",
-    "GPTBackend", "GPTError", "OpenAIAPIBackend", "ChatGPTWebBackend", "make_backend",
+    "GPTBackend", "GPTError", "OpenAIAPIBackend", "ChatGPTWebBackend", "CodexCLIBackend", "make_backend",
 ]
