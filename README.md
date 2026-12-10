@@ -130,6 +130,37 @@ blog_agent/
 selectors.yaml         사이트별 셀렉터 (UI 변경 시 여기만 수정)
 ```
 
+## GPT 연결 (`gpt_link`)
+
+온라인 마케팅 작업을 GPT 와 여러 번 주고받으며 보완하기 위한 연결 모듈입니다. 대화 맥락이 유지되고, 대화는 `output/gpt_sessions/*.jsonl` 에 저장됩니다.
+
+| 방식 | 설정 | 특징 |
+|---|---|---|
+| `api` (기본, 권장) | `.env` 에 `OPENAI_API_KEY=sk-...` | 안정적·빠름, 사용량만큼 과금 |
+| `web` | `python -m blog_agent chrome` 으로 ChatGPT 로그인 | API 키 불필요, 화면 변경 시 `selectors.yaml` 수정 |
+
+```bash
+cp .env.example .env                        # 키 입력
+python -m gpt_link ping                     # 연결 확인
+python -m gpt_link ask "30대 직장인 대상 텀블러 광고 문구 3개"
+python -m gpt_link ask -f 초안.txt "이 상세페이지 문구의 약점과 개선안"
+python -m gpt_link chat --session 텀블러     # 대화 모드, 같은 이름이면 이어서
+python -m gpt_link --backend web chat       # ChatGPT 화면으로 대화
+```
+
+코드에서 사용:
+
+```python
+from blog_agent.config import load_config
+from gpt_link import Conversation, make_backend
+
+cfg = load_config("config.yaml")
+conv = Conversation(system=cfg["gpt"]["system_prompt"])
+with make_backend(cfg) as gpt:
+    draft = conv.ask(gpt, "신제품 텀블러 인스타 홍보 문구 초안")
+    better = conv.ask(gpt, "방금 초안의 약점을 지적하고 고친 버전을 줘")
+```
+
 ## 테스트
 
 ```bash

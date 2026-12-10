@@ -60,6 +60,19 @@ DEFAULTS: dict[str, Any] = {
         "heading_sizes": {"h1": 28, "h2": 24, "h3": 19, "h4": 16},
         "image_upload_timeout_sec": 60,
     },
+    "gpt": {
+        "backend": "api",              # api: OpenAI API / web: 로그인된 ChatGPT 화면
+        "model": "gpt-5",
+        "base_url": "",
+        "env_file": str(ROOT / ".env"),
+        "timeout_sec": 120,
+        "max_retries": 3,
+        "temperature": None,           # 일부 모델은 지원하지 않으므로 기본은 보내지 않음
+        "max_output_tokens": None,
+        "max_turns": 0,                # 0: 전체 대화 전송 / N: 최근 N 왕복만
+        "system_prompt": "너는 온라인 마케팅 전문가다. 한국어로, 실행 가능한 형태로 간결하게 답한다.",
+        "web_timeout_sec": 300,
+    },
 }
 
 
@@ -94,6 +107,8 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     cfg["selectors_file"] = _resolve(cfg["selectors_file"], base_dir)
     cfg["writing"]["prompt_file"] = _resolve(cfg["writing"]["prompt_file"], base_dir)
     cfg["browser"]["user_data_dir"] = _resolve(cfg["browser"]["user_data_dir"], base_dir)
+    if cfg["gpt"].get("env_file"):
+        cfg["gpt"]["env_file"] = _resolve(cfg["gpt"]["env_file"], base_dir)
 
     cfg["selectors"] = load_selectors(cfg["selectors_file"])
     return cfg

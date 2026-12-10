@@ -5,3 +5,4 @@ __pycache__/
 output/
 chrome-profile/
 config.yaml
+.env
